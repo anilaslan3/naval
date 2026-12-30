@@ -35,19 +35,28 @@ NavalWeb.validationPanel = (() => {
     ];
   }
 
-  // Gives true when every published value is reproduced.
-  function show(container, method, reports) {
-    const allPassed = reports.every((report) => report.passed);
-    container.replaceChildren(
-      allPassed
-        ? box("ok", "✓ Published examples reproduced. Every value is within its tolerance. "
-            + "This page calculated them now.")
-        : box("error", "✗ At least one value is outside its tolerance."),
-      box(method.validationStatus === "validated" ? "ok" : "warning",
-        `Status of the method: ${method.validationStatus}. ${method.validationReason}`),
-      ...reports.flatMap(example));
-    return allPassed;
+  function summary(reports, reportCount) {
+    if (reports.some((report) => !report.passed)) return box("error", "✗ At least one value is outside its tolerance.");
+    if (reports.length < reportCount) {
+      return element("p", { class: "muted" }, `Calculating the published examples: ${reports.length} of ${reportCount}`);
+    }
+    return box("ok", "✓ Published examples reproduced. Every value is within its tolerance. "
+      + "This page calculated them now.");
   }
 
-  return { show };
+  // validations: [{ method, status, reason }]. `reports` has fewer than `reportCount` reports while
+  // the page still calculates them.
+  function show(container, validations, reports, reportCount = reports.length) {
+    container.replaceChildren(summary(reports, reportCount),
+      ...validations.map(({ method, status, reason }) =>
+        box(status === "validated" ? "ok" : "warning", `${method}: ${status}. ${reason}`)),
+      ...reports.flatMap(example));
+  }
+
+  function mark(reports, reportCount = reports.length) {
+    if (reports.some((report) => !report.passed)) return "✗";
+    return reports.length < reportCount ? "…" : "✓";
+  }
+
+  return { show, mark };
 })();

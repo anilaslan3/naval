@@ -21,7 +21,8 @@ NavalWeb.resistanceCurve = (() => {
     const result = core.calculateResistance(method.id,
       { ...shipValues, ship_speed_knots: speedKnots }, methodInputs);
     if (result.missingFieldKeys.length > 0) {
-      const labels = result.missingFieldKeys.map((key) => NavalWeb.shipFields.labelOf(key, method));
+      const labels = result.missingFieldKeys.map((key) => NavalWeb.shipFields.labelOf(key)
+        ?? method.fields.find((field) => field.key === key).label);
       const text = `${method.name} needs: ${labels.join(", ")}`;
       result.failureReason = text.endsWith(".") ? text : `${text}.`;
       result.failureFieldKeys = result.missingFieldKeys;

@@ -2,14 +2,9 @@
 // The result at one speed.
 globalThis.NavalWeb ??= {};
 
-NavalWeb.resultsPanel = (() => {
-  const { element, svg, box, nameValueRow } = NavalWeb.html;
-  const { fixed, significant, force, power, speed: speedText } = NavalWeb.numberText;
-
-  const largeNumber = (number, unit, name) => [
-    element("p", { class: "large-number" }, number, " ", element("small", {}, unit)),
-    element("p", {}, name),
-  ];
+NavalWeb.resistanceResults = (() => {
+  const { element, svg, button, box, nameValueRow, largeNumber } = NavalWeb.html;
+  const { fixed, force, power, speed: speedText, otherResult } = NavalWeb.numberText;
 
   // A thin bar for a share of the total. All bars have the same scale. A negative share is orange
   // and goes to the left of zero.
@@ -39,13 +34,6 @@ NavalWeb.resultsPanel = (() => {
     ];
   }
 
-  function otherResultText(other) {
-    const number = other.digitsAreSignificant
-      ? significant(other.value, other.digits) : fixed(other.value, other.digits);
-    if (other.unit === "") return number;
-    return other.unit === "°" ? `${number}°` : `${number} ${other.unit}`;
-  }
-
   // content: { shipName, methodName, speed, shipSpeed, result, comparedWarnings, backToShipSpeed }
   function show(container, content) {
     const { result, speed, shipSpeed } = content;
@@ -60,8 +48,7 @@ NavalWeb.resultsPanel = (() => {
         ...largeNumber(power(result.effectivePowerW / 1000), "kW", "Effective power"));
     }
     if (shipSpeed !== null && speed !== shipSpeed) {
-      parts.push(element("button", { type: "button", onclick: content.backToShipSpeed },
-        `Back to ${speedText(shipSpeed)} kn`));
+      parts.push(button(`Back to ${speedText(shipSpeed)} kn`, content.backToShipSpeed));
     }
     if (result?.isCalculated) {
       parts.push(...(result.warnings.length > 0
@@ -74,7 +61,7 @@ NavalWeb.resultsPanel = (() => {
     }
     if (result?.isCalculated) {
       parts.push(...components(result), element("h2", {}, "Other results"),
-        ...result.otherResults.map((other) => nameValueRow(other.name, otherResultText(other))));
+        ...result.otherResults.map((other) => nameValueRow(other.name, otherResult(other))));
     }
     container.replaceChildren(...parts.filter(Boolean));
   }

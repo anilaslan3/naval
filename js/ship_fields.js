@@ -1,12 +1,19 @@
 "use strict";
-// The values that all methods share, and the speeds of the table and the graph.
+// The Common values of a ship: their boxes, and the speeds of the table and the graph.
 globalThis.NavalWeb ??= {};
 
 NavalWeb.shipFields = (() => {
   const LARGEST_NUMBER_OF_SPEEDS = 200;
   const WANTED_CURVE_POINTS = 60;
 
-  // The keys are the names in the core (include/common/ship_data.hpp).
+  // The keys are the names in the core (include/common/ship_data.hpp). The boxes of each group are
+  // in this order on the Common page and on the pages that use the group.
+  const speed = [
+    { key: "ship_speed_knots", label: "Speed", unit: "kn" },
+    { key: "lowest_speed_knots", label: "Speed range", unit: "kn" },  // one row with two boxes
+    { key: "highest_speed_knots", label: "Speed range", unit: "kn" },
+    { key: "speed_step_knots", label: "Speed step", unit: "kn" },
+  ];
   const mainDimensions = [
     { key: "waterline_length_m", label: "Waterline length", unit: "m" },
     { key: "length_between_perpendiculars_m", label: "Length between perpendiculars", unit: "m" },
@@ -15,21 +22,31 @@ NavalWeb.shipFields = (() => {
     { key: "draught_aft_m", label: "Draft aft", unit: "m" },
     { key: "displacement_volume_m3", label: "Displacement volume", unit: "m³" },
   ];
-  const otherLabels = {
-    ship_speed_knots: "Speed",
-    water: "Water density or viscosity",  // the core has one name for both
-  };
+  const centreOfGravity = [
+    { key: "centre_of_gravity_from_midship_m", label: "LCG forward of midship", unit: "m", mayBeNegative: true },
+  ];
+  const rudder = [
+    { key: "rudder_area_m2", label: "Rudder area", unit: "m²" },
+    { key: "rudder_area_with_horn_m2", label: "Rudder area with horn", unit: "m²" },
+    { key: "rudder_height_m", label: "Rudder height", unit: "m" },
+    { key: "rudder_rate_deg_per_s", label: "Rudder rate", unit: "°/s" },
+  ];
+  const propeller = [
+    { key: "propeller_diameter_m", label: "Propeller diameter", unit: "m" },
+    { key: "propeller_rotation_rate_rpm", label: "Propeller speed", unit: "rpm",
+      emptyNote: "Empty: the speed that keeps the start speed of the ship" },
+  ];
+  const all = [...speed, ...mainDimensions, ...centreOfGravity, ...rudder, ...propeller];
+  const fieldOf = (key) => all.find((field) => field.key === key);
+
   const waterChoices = [
     { id: "seawater", text: "Sea, 15 °C" },
     { id: "fresh_water", text: "Fresh, 15 °C" },
     { id: "own_values", text: "Own values" },
   ];
 
-  const labelOf = (key, method) =>
-    otherLabels[key]
-    ?? mainDimensions.find((field) => field.key === key)?.label
-    ?? method.fields.find((field) => field.key === key)?.label
-    ?? key;
+  // The core has one name for the density and the viscosity.
+  const labelOf = (key) => (key === "water" ? "Water density or viscosity" : fieldOf(key)?.label);
 
   // The small addition keeps the last speed when the division gives 9.9999999.
   const numberOfSteps = (lowest, highest, step) =>
@@ -77,5 +94,8 @@ NavalWeb.shipFields = (() => {
     return speeds;
   }
 
-  return { mainDimensions, waterChoices, labelOf, speedRangeProblems, tableSpeeds, curveSpeeds };
+  return {
+    speed, mainDimensions, centreOfGravity, rudder, propeller, all, fieldOf, waterChoices, labelOf,
+    speedRangeProblems, tableSpeeds, curveSpeeds,
+  };
 })();

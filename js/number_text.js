@@ -47,5 +47,15 @@ NavalWeb.numberText = (() => {
 
   const power = (kilowatts) => fixed(kilowatts, Math.abs(kilowatts) < 100 ? 1 : 0);
 
-  return { parse, fixed, significant, input, speed, force, power };
+  // "12°", "0.34°/s", "26 kn"
+  function withUnit(number, unit) {
+    if (unit === "") return number;
+    return unit.startsWith("°") ? `${number}${unit}` : `${number} ${unit}`;
+  }
+
+  // A result that the core gives with its unit and its number of digits
+  const otherResult = ({ value, unit, digits, digitsAreSignificant }) =>
+    withUnit(digitsAreSignificant ? significant(value, digits) : fixed(value, digits), unit);
+
+  return { parse, fixed, significant, input, speed, force, power, withUnit, otherResult };
 })();

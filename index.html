@@ -4,70 +4,62 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#17181a">
-  <title>NavalSuite - Resistance</title>
-  <meta name="claude:search" content="Ship resistance calculator with the methods Holtrop-Mennen, Savitsky with the Blount-Fox correction, Van Oortmerssen and Mercier-Savitsky. Enter a ship and a speed range, and read the total resistance, effective power, components, a graph and a table. Dark page with input boxes, for a phone and a computer. Other names: hull resistance prediction, effective power, planing hull.">
+  <title>NavalSuite</title>
+  <meta name="description" content="Ship resistance and maneuvering, calculated in the browser: Holtrop-Mennen, Savitsky, Van Oortmerssen, Mercier-Savitsky, MMG and Nomoto.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/theme.css">
-  <link rel="stylesheet" href="css/layout.css">
-  <link rel="stylesheet" href="css/parts.css">
+  <link rel="stylesheet" href="css/theme.css?v=8f5d068">
+  <link rel="stylesheet" href="css/layout.css?v=8f5d068">
+  <link rel="stylesheet" href="css/parts.css?v=8f5d068">
 
   <!-- Plain scripts, not modules, so the page also opens by double click without a server. -->
-  <script defer src="core/naval_core.js"></script>
-  <script defer src="js/number_text.js"></script>
-  <script defer src="js/html_parts.js"></script>
-  <script defer src="js/ship_fields.js"></script>
-  <script defer src="js/ship_store.js"></script>
-  <script defer src="js/resistance_curve.js"></script>
-  <script defer src="js/graph_content.js"></script>
-  <script defer src="js/chart.js"></script>
-  <script defer src="js/inputs_panel.js"></script>
-  <script defer src="js/results_panel.js"></script>
-  <script defer src="js/validation_panel.js"></script>
-  <script defer src="js/resistance_page.js"></script>
+  <script defer src="core/naval_core.js?v=8f5d068"></script>
+  <!-- Used by every page -->
+  <script defer src="js/number_text.js?v=8f5d068"></script>
+  <script defer src="js/html_parts.js?v=8f5d068"></script>
+  <script defer src="js/ship_fields.js?v=8f5d068"></script>
+  <script defer src="js/ship_store.js?v=8f5d068"></script>
+  <script defer src="js/field_rows.js?v=8f5d068"></script>
+  <script defer src="js/common_fields.js?v=8f5d068"></script>
+  <script defer src="js/page_frame.js?v=8f5d068"></script>
+  <script defer src="js/chart_scale.js?v=8f5d068"></script>
+  <script defer src="js/chart.js?v=8f5d068"></script>
+  <script defer src="js/validation_panel.js?v=8f5d068"></script>
+  <!-- Common -->
+  <script defer src="js/common_page.js?v=8f5d068"></script>
+  <!-- Resistance -->
+  <script defer src="js/resistance_curve.js?v=8f5d068"></script>
+  <script defer src="js/resistance_graphs.js?v=8f5d068"></script>
+  <script defer src="js/resistance_inputs.js?v=8f5d068"></script>
+  <script defer src="js/resistance_results.js?v=8f5d068"></script>
+  <script defer src="js/resistance_page.js?v=8f5d068"></script>
+  <!-- Maneuvering -->
+  <script defer src="js/maneuver_calculation.js?v=8f5d068"></script>
+  <script defer src="js/maneuver_key_results.js?v=8f5d068"></script>
+  <script defer src="js/maneuvering_inputs.js?v=8f5d068"></script>
+  <script defer src="js/maneuvering_graphs.js?v=8f5d068"></script>
+  <script defer src="js/path_chart.js?v=8f5d068"></script>
+  <script defer src="js/maneuvering_results.js?v=8f5d068"></script>
+  <script defer src="js/maneuvering_page.js?v=8f5d068"></script>
+
+  <script defer src="js/app.js?v=8f5d068"></script>
 </head>
 <body data-view="graph">
   <header class="top-bar">
-    <span class="program-name">NavalSuite</span>
-    <h1>Resistance</h1>
+    <h1 class="program-name">NavalSuite</h1>
+    <!-- The links are for wide screens, the list for phones. app.js fills both. -->
+    <nav id="page-links" class="page-links" aria-label="Pages"></nav>
+    <label class="page-choice">
+      <span class="visually-hidden">Page</span>
+      <select id="page-choice"></select>
+    </label>
     <label class="ship-choice">
       <span class="visually-hidden">Ship</span>
       <select id="ship"></select>
     </label>
-    <button type="button" id="new-ship">New ship</button>
+    <button type="button" id="new-ship" aria-label="New ship">New<span class="not-on-phones"> ship</span></button>
   </header>
 
-  <main id="page">
-    <section id="inputs" class="column" aria-label="Inputs"></section>
-
-    <section id="graph" class="column" aria-label="Graph and table">
-      <div class="selection-bar">
-        <label class="titled">Method <select id="method"></select></label>
-        <label class="titled">Graph
-          <select id="graph-type">
-            <option value="total">Total resistance</option>
-            <option value="power">Effective power</option>
-            <option value="components">Resistance components</option>
-          </select>
-        </label>
-        <div class="titled" role="group" aria-label="Compare with">Compare with
-          <div id="compare" class="chips"></div>
-        </div>
-      </div>
-      <div id="legend" class="legend"></div>
-      <div id="chart" class="chart"></div>
-      <div id="speed-notes" class="speed-notes"></div>
-      <div id="table" class="table-frame"></div>
-    </section>
-
-    <section id="output" class="column" aria-label="Results and validation">
-      <div class="tabs" role="tablist">
-        <button type="button" role="tab" id="results-tab" aria-controls="results">Results</button>
-        <button type="button" role="tab" id="validation-tab" aria-controls="validation">Validation</button>
-      </div>
-      <div id="results" role="tabpanel" aria-labelledby="results-tab"></div>
-      <div id="validation" role="tabpanel" aria-labelledby="validation-tab" hidden></div>
-    </section>
-  </main>
+  <div id="pages" class="pages"></div>
 
   <!-- Phones only: the result stays visible while a value is changed. -->
   <footer class="phone-bar">

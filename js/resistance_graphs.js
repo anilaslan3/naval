@@ -2,11 +2,11 @@
 // Turns the calculated curves into the content of the graph, the table and the notes below them.
 globalThis.NavalWeb ??= {};
 
-NavalWeb.graphContent = (() => {
+NavalWeb.resistanceGraphs = (() => {
   const { force, power } = NavalWeb.numberText;
+  const { seriesColour } = NavalWeb.chartScale;
   const { gapNotes, curveWarnings, hasWarning } = NavalWeb.resistanceCurve;
 
-  const seriesColour = (index) => `var(--series-${index % 6})`;
   const kilonewtons = (newtons) => newtons / 1000;
   const kilowatts = (watts) => watts / 1000;
 
@@ -65,5 +65,5 @@ NavalWeb.graphContent = (() => {
     return [...notes, ...warnings.map((warning) => warning.text)];
   }
 
-  return { seriesColour, graphColumns, tableColumns, valueOf, speedNotes };
+  return { graphColumns, tableColumns, valueOf, speedNotes };
 })();
