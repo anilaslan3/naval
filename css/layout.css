@@ -1,0 +1,94 @@
+/* Where the parts of the page are. A wide screen shows three columns, as the desktop program does.
+   A tablet has the results below the graph. A phone shows one part at a time. */
+body { min-height: 100dvh; }
+
+.top-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 16px;
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
+  background: var(--page-list);
+  border-bottom: 1px solid var(--line);
+}
+.program-name { color: var(--muted-text); }
+.top-bar h1 { font-size: 16px; font-weight: 700; margin-right: auto; }
+.ship-choice { min-width: 0; }
+.ship-choice select { width: 210px; }
+
+.column { min-width: 0; }
+.phone-bar { display: none; }
+.start-message { padding: 48px 16px; text-align: center; color: var(--muted-text); }
+.start-message.is-error { color: var(--error); }
+body.is-loading main, body.is-loading .phone-bar { display: none; }
+
+/* ------------------------------------------------------------- wide screens */
+@media (min-width: 1100px) {
+  body { height: 100dvh; display: flex; flex-direction: column; }
+  main {
+    flex: 1;
+    min-height: 0;
+    display: grid;
+    grid-template-columns: 372px minmax(0, 1fr) 356px;
+  }
+  body.is-loading main { display: none; }
+  .column { overflow-y: auto; }
+  #inputs { border-right: 1px solid var(--line); }
+  #output { border-left: 1px solid var(--line); }
+  #graph { display: flex; flex-direction: column; }
+  #graph .chart { flex: 3 0 300px; }
+  #graph .table-frame { flex: 2 1 200px; overflow: auto; }
+}
+
+/* ------------------------------------------------------------------ tablets */
+@media (min-width: 700px) and (max-width: 1099.98px) {
+  main {
+    display: grid;
+    grid-template-columns: minmax(290px, 340px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  #inputs { grid-row: 1 / span 2; border-right: 1px solid var(--line); }
+  #output { border-top: 1px solid var(--line); }
+  .chart { height: 360px; }
+}
+
+/* ------------------------------------------------------------------- phones */
+@media (max-width: 699.98px) {
+  .program-name { display: none; }
+  .top-bar { position: sticky; top: 0; z-index: 2; padding-top: max(8px, env(safe-area-inset-top)); }
+  .top-bar h1 { font-size: 15px; }
+  .ship-choice { flex: 0 1 190px; }
+  .ship-choice select { width: 100%; }
+
+  main { padding-bottom: calc(112px + env(safe-area-inset-bottom)); }
+  .column { display: none; }
+  body[data-view="inputs"] #inputs,
+  body[data-view="graph"] #graph,
+  body[data-view="output"] #output { display: block; }
+
+  .chart { height: 300px; }
+
+  .phone-bar {
+    display: block;
+    position: fixed;
+    inset: auto 0 0 0;
+    z-index: 3;
+    background: var(--page-list);
+    border-top: 1px solid var(--line);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .phone-summary {
+    display: flex;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0 14px;
+    padding: 7px 12px 5px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+  .phone-summary.is-error { color: var(--error); }
+  .phone-views { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .phone-views button { height: 48px; border: 0; border-top: 3px solid transparent; border-radius: 0; background: none; }
+  .phone-views button[aria-current="true"] { border-top-color: var(--accent); font-weight: 700; }
+}
