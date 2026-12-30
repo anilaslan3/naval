@@ -1,0 +1,75 @@
+/* The colours of the desktop program (ui/include/ui/widgets/theme.hpp), with the same names. */
+:root {
+  color-scheme: dark;
+  --window: #1f2124;
+  --page-list: #17181a;
+  --bar: #282b2f;
+  --line: #3b3f45;
+  --text: #e8e9eb;
+  --muted-text: #a9afb8;
+  --accent: #6aa9f7;
+  --text-on-accent: #10151c;
+  --input-box: #2a2d31;
+  --input-border: #666e79;
+  --selected: #2c3d55;
+  --chart-grid: #33373c;
+  --table-line: #5a626d;
+  --table-header: #343941;
+  --warning: #f0b35e;
+  --warning-background: #3d301c;
+  --ok: #63cf83;
+  --ok-background: #1f3a28;
+  --error: #ff8a8a;
+  --error-background: #432427;
+
+  /* Colours of the curves, in the order of the method list. */
+  --series-0: #338ced;
+  --series-1: #e76624;
+  --series-2: #00a888;
+  --series-3: #d28e05;
+  --series-4: #e24d8b;
+  --series-5: #0aac23;
+
+  --control-height: 30px;
+  --font: "Segoe UI", system-ui, -apple-system, Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--window);
+  color: var(--text);
+  font: 14px/1.45 var(--font);
+  -webkit-text-size-adjust: 100%;
+}
+
+h1, h2, h3, p { margin: 0; }
+h2 { font-size: 15px; font-weight: 600; }
+h3 { font-size: 14px; font-weight: 600; color: var(--accent); }
+
+input[type="text"], select, button {
+  height: var(--control-height);
+  color: var(--text);
+  background: var(--input-box);
+  border: 1px solid var(--input-border);
+  border-radius: 4px;
+  font: inherit;
+}
+input[type="text"] { width: 100%; min-width: 0; padding: 0 8px; text-align: right; font-variant-numeric: tabular-nums; }
+input[type="text"]::placeholder { color: var(--muted-text); opacity: 1; }
+input.is-name { text-align: left; }
+select { padding: 0 6px; min-width: 0; max-width: 100%; }
+button { padding: 0 12px; cursor: pointer; white-space: nowrap; }
+button:hover { background: #34383e; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.muted { color: var(--muted-text); }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+[hidden] { display: none !important; }
+
+/* A finger needs larger targets, and an iPhone zooms into boxes with a smaller text. */
+@media (pointer: coarse) {
+  :root { --control-height: 42px; }
+  input[type="text"], select { font-size: 16px; }
+}
