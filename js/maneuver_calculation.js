@@ -4,6 +4,7 @@ globalThis.NavalWeb ??= {};
 
 NavalWeb.maneuverCalculation = (() => {
   const { shipFields } = NavalWeb;
+  const { PROPULSION_PAGE } = NavalWeb.commonFields;
   const isComplete = ({ timeS, rudderAngleDeg }) => timeS !== null && rudderAngleDeg !== null;
 
   // { rudderAngleDeg, headingChangeDeg } of a turning circle or a zigzag
@@ -18,8 +19,18 @@ NavalWeb.maneuverCalculation = (() => {
     return { rudderAngleDeg, headingChangeDeg };
   }
 
-  // What the core needs (web/include/web/maneuver.hpp). used: { values, water } of the page.
-  const requestFor = (model, ship, used, waterInUse) => ({
+  // True when the propeller or a coefficient comes from the Propulsion page.
+  function needsPropulsion(model, mmgModel, ship, used) {
+    const uses = (coefficients, sourceId) =>
+      coefficients.some(({ key }) => ship.maneuvering.coefficients[key].source === sourceId);
+    if (model !== mmgModel && !uses(model.coefficients, "mmg_values")) return false;
+    return used.propellerSource === PROPULSION_PAGE || uses(mmgModel.coefficients, PROPULSION_PAGE);
+  }
+
+  // What the core needs (web/include/web/maneuver.hpp). used: { values, water, propellerSource } of the
+  // page. linked: the result of the Propulsion page, or null when nothing needs it. maneuver: the inputs that
+  // say which maneuver to run. They are those of the open ship, also when another ship is compared.
+  const requestFor = (model, ship, used, waterInUse, linked, maneuver) => ({
     modelId: model.id,
     shipValues: {
       ...used.values,
@@ -29,11 +40,13 @@ NavalWeb.maneuverCalculation = (() => {
     coefficients: ship.maneuvering.coefficients,
     isFishingVessel: ship.maneuvering.hullType === "fishing_vessel",
     resistanceInputs: ship.methodInputs,
-    maneuver: ship.maneuvering.maneuver,
-    side: ship.maneuvering.side,
-    ...anglesOf(ship.maneuvering),
-    simulationTimeS: ship.maneuvering.simulationTimeS,
-    rudderOrders: ship.maneuvering.rudderOrders.filter(isComplete),
+    isPropellerLinked: used.propellerSource === PROPULSION_PAGE,
+    propulsion: linked,
+    maneuver: maneuver.maneuver,
+    side: maneuver.side,
+    ...anglesOf(maneuver),
+    simulationTimeS: maneuver.simulationTimeS,
+    rudderOrders: maneuver.rudderOrders.filter(isComplete),
   });
 
   const maneuverLabels = {
@@ -45,10 +58,8 @@ NavalWeb.maneuverCalculation = (() => {
     const method = methods.find(({ id }) => id === result.missingForResistanceMethod);
     if (method) {
       const isOnOtherPage = result.missingFieldKeys.some((key) => !shipFields.labelOf(key));
-      const labels = result.missingFieldKeys.map((key) => shipFields.labelOf(key)
-        ?? method.fields.find((field) => field.key === key).label);
       return {
-        text: `R0': ${method.name} needs: ${labels.join(", ")}.`
+        text: `R0': ${NavalWeb.resistanceCurve.missingInputsText(method, result.missingFieldKeys)}`
           + (isOnOtherPage ? " Enter its own inputs on the Resistance page." : ""),
         fieldKeys: ["resistance_coefficient"],
       };
@@ -81,5 +92,5 @@ NavalWeb.maneuverCalculation = (() => {
     };
   }
 
-  return { isComplete, anglesOf, requestFor, calculate };
+  return { isComplete, anglesOf, needsPropulsion, requestFor, calculate };
 })();

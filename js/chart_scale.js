@@ -38,5 +38,8 @@ NavalWeb.chartScale = (() => {
     return value - risingValues[from] < risingValues[to] - value ? from : to;
   }
 
-  return { seriesColour, roundStep, ticks, decimalsOf, nearestIndex };
+  // The height of a graph in a file. A drawing with the same scale in both directions needs more.
+  const heightInFile = (width, isDrawing = false) => Math.round(width * (isDrawing ? 0.8 : 0.5));
+
+  return { heightInFile, seriesColour, roundStep, ticks, decimalsOf, nearestIndex };
 })();

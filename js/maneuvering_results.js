@@ -3,18 +3,11 @@
 globalThis.NavalWeb ??= {};
 
 NavalWeb.maneuveringResults = (() => {
-  const { element, box, nameValueRow, largeNumber } = NavalWeb.html;
+  const { element, box, nameValueRow, largeNumber, checkRow, warningBoxes } = NavalWeb.html;
   const { fixed, input: inputText, speed: speedText, otherResult } = NavalWeb.numberText;
   const { maneuverSummary, imoChecks, keyResults, valueText, lengthsText } = NavalWeb.maneuverKeyResults;
 
   const heading = (text) => element("h2", {}, text);
-
-  function checkRow(kind, name, text) {
-    const sign = { ok: "✓", warning: "!", information: "i" }[kind];
-    return element("div", { class: `check-row is-${kind}` },
-      element("span", { class: "sign", "aria-hidden": "true" }, sign),
-      element("div", {}, element("p", {}, name), element("p", { class: "muted" }, text)));
-  }
 
   function checks(result) {
     const { maneuver } = result.inputs;
@@ -43,12 +36,6 @@ NavalWeb.maneuveringResults = (() => {
         + "a turn.");
     }
     return [heading("Checks"), ...rows];
-  }
-
-  function warnings(texts) {
-    if (texts.length === 0) return [];
-    return [heading(texts.length === 1 ? "1 warning" : `${texts.length} warnings`),
-      ...texts.map((text) => box("warning", text))];
   }
 
   const resultLines = (result) => keyResults(result).flatMap((row) => [
@@ -84,7 +71,7 @@ NavalWeb.maneuveringResults = (() => {
       parts.push(box("error", `No result. ${result.failure.text}`));
     }
     parts.push(...checks(result),
-      ...warnings([...result.warnings.map((warning) => warning.text), ...comparedWarnings]));
+      ...warningBoxes([...result.warnings.map((warning) => warning.text), ...comparedWarnings]));
     if (result.isCalculated) {
       parts.push(heading("Results"), ...resultLines(result), heading("Start"), ...startValues(result));
     }

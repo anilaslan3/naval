@@ -1,12 +1,12 @@
 "use strict";
 // Turns calculated maneuvers into the content of the graphs and tables, as in the desktop program
-// (ui/src/pages/maneuvering/maneuvering_graphs.cpp). A line is one model: { name, colour, result }.
+// (ui/src/pages/maneuvering/maneuvering_graphs.cpp). A line is one model or one ship: { name, colour, result }.
 globalThis.NavalWeb ??= {};
 
 NavalWeb.maneuveringGraphs = (() => {
   const { fixed, significant } = NavalWeb.numberText;
   const { nearestIndex } = NavalWeb.chartScale;
-  const { keyResults, valueText, lengthsText } = NavalWeb.maneuverKeyResults;
+  const { keyResults, valueText, lengthsText, thrustFitTexts } = NavalWeb.maneuverKeyResults;
 
   // A simulation records many more moments than a screen has pixels.
   const MOST_GRAPH_POINTS = 600;
@@ -90,7 +90,7 @@ NavalWeb.maneuveringGraphs = (() => {
     return content;
   }
 
-  // Why a compared model is missing in the graph
+  // Why a compared model or ship is missing in the graph
   function graphNotes(lines, graph) {
     const notes = [];
     for (const { name, result } of lines.slice(1)) {
@@ -155,28 +155,43 @@ NavalWeb.maneuveringGraphs = (() => {
     return { headings, rows };
   }
 
-  function coefficientsTable({ result }, empiricalMethods) {
+  function coefficientsTable([{ result }, ...comparedLines], empiricalMethods) {
     // One column for each empirical method, when they are known for this ship
     const methods = Object.keys(result.methodValues).length > 0 ? empiricalMethods : [];
+    // Another model has other coefficients, so only the same model is compared here.
+    const compared = comparedLines.filter((line) => line.result.model === result.model);
     const number = (value) => significant(value, COEFFICIENT_DIGITS);
+    const usedCell = (coefficient, { coefficients }) => {
+      const value = coefficients[coefficient.key];
+      return value === undefined ? { text: "-" } : { text: number(value), note: coefficient.tooltip };
+    };
     const methodCell = (coefficient, method) => {
       const value = result.methodValues[coefficient.key]?.[method.id];
       if (value === undefined) return { text: "", note: "This method does not give this coefficient" };
       return value === null ? { text: "-", note: "No value for this ship" } : { text: number(value) };
     };
+    // Below the thrust curve that was fitted to the propeller of the Propulsion page
+    const thrustFitRow = (fit) => {
+      const { error, range } = thrustFitTexts(fit);
+      const note = `The largest difference between k0 + k1 J + k2 J² and the propeller, ${range}`;
+      const texts = [GROUP_NAMES.propeller, error, range, ...methods.map(() => ""), ...compared.map(() => "")];
+      return { name: "Fit error, KT", cells: texts.map((text) => ({ text, note })) };
+    };
     return {
-      headings: ["Coefficient", "Group", "Used value", "Source", ...methods.map((method) => method.name)],
-      rows: result.model.coefficients.map((coefficient) => {
+      headings: ["Coefficient", "Group", "Used value", "Source", ...methods.map((method) => method.name),
+        ...compared.map((line) => line.name)],
+      rows: result.model.coefficients.flatMap((coefficient) => {
         const { key, label, group, sources, tooltip } = coefficient;
-        const used = result.coefficients[key];
         const sourceId = result.inputs.coefficients[key].source;
-        return {
+        const row = {
           name: label,
           cells: [{ text: GROUP_NAMES[group], note: tooltip },
-            { text: used === undefined ? "-" : number(used), note: tooltip },
+            usedCell(coefficient, result),
             { text: sources.find(({ id }) => id === sourceId).name },
-            ...methods.map((method) => methodCell(coefficient, method))],
+            ...methods.map((method) => methodCell(coefficient, method)),
+            ...compared.map((line) => usedCell(coefficient, line.result))],
         };
+        return result.thrustCurveFit && key === "thrust_k2" ? [row, thrustFitRow(result.thrustCurveFit)] : [row];
       }),
     };
   }

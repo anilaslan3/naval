@@ -4,26 +4,29 @@
 globalThis.NavalWeb ??= {};
 
 NavalWeb.createManeuveringPage = (core, store, app) => {
-  const { element, button, choiceBox, setChoices, table } = NavalWeb.html;
+  const { element, choiceBox, setChoices, table } = NavalWeb.html;
   const { seriesColour, nearestIndex } = NavalWeb.chartScale;
-  const { requestFor, calculate } = NavalWeb.maneuverCalculation;
+  const { needsPropulsion, requestFor, calculate } = NavalWeb.maneuverCalculation;
   const { valueText } = NavalWeb.maneuverKeyResults;
   const graphs = NavalWeb.maneuveringGraphs;
+  const { shownName } = NavalWeb.shipFields;
   const PAGE_ID = "maneuvering";
   const CALCULATION_DELAY_MS = 200;  // after the last typed character
   const IMO_DELAY_MS = 150;          // the first result is on the screen, and the user may type on
 
+  const { propulsionLink } = app;
   const models = core.maneuveringModels();
+  const mmgModel = models.find(({ id }) => id === "mmg");
   const methods = core.resistanceMethods();
   const empiricalMethods = core.empiricalMethods();
   const validationReports = new Map(models.map((model) => [model.id, []]));
 
   let graphId = "path";
-  let comparedIds = new Set();
-  let shownShip = null;
+  let shownFor = null;     // the ship and model of the results on the screen
   let chosenTimeS = null;  // null: the end of the maneuver
-  let lines = [];          // the last calculation: [{ name, colour, result }]
+  let lines = [];          // the last calculation: [{ name, colour, result }]. Empty: not ready yet
   let calculationNumber = 0;
+  let isReady = false;     // the lines have all results of the present inputs
   let timer = 0;
 
   const ship = () => store.current();
@@ -34,41 +37,75 @@ NavalWeb.createManeuveringPage = (core, store, app) => {
   // ------------------------------------------------------------------ calculate
 
   function calculateSoon() {
+    isReady = false;
     clearTimeout(timer);
     timer = setTimeout(calculateNow, CALCULATION_DELAY_MS);
   }
 
-  // First the shown model, then the compared ones, then the IMO tests, which take longest.
+  // The open ship with the chosen model is the first line. Then the compared ships or models.
+  function linesToCalculate() {
+    const lineOf = (name, colour, eachModel, eachShip) => {
+      const used = store.valuesUsedBy(PAGE_ID, eachShip);
+      const water = NavalWeb.commonFields.waterInUse(used.water, core.waterAt15DegC);
+      return {
+        name, colour, model: eachModel, ship: eachShip,
+        needsPropulsion: needsPropulsion(eachModel, mmgModel, eachShip, used),
+        requestWith: (linked) => requestFor(eachModel, eachShip, used, water, linked, ship().maneuvering),
+      };
+    };
+    const comparedShips = compare.comparedShips();
+    if (comparedShips.length > 0) {
+      return [ship(), ...comparedShips].map((each, i) => lineOf(shownName(each), seriesColour(i), model(), each));
+    }
+    const comparedIds = compare.comparedMethodIds();
+    return [model(), ...models.filter(({ id }) => comparedIds.includes(id))].map((each) =>
+      lineOf(each.name, seriesColour(models.indexOf(each)), each, ship()));
+  }
+
+  // The propeller of the Propulsion page, when something on the page needs it. Then the shown model, the
+  // compared models or ships, and the IMO tests, which take longest.
   async function calculateNow() {
     clearTimeout(timer);
     calculationNumber += 1;
+    isReady = false;
     const thisCalculation = calculationNumber;
     const isCancelled = () => thisCalculation !== calculationNumber || frame.main.hidden;
     if (frame.main.hidden) return;  // show() calculates when the page is opened again
 
-    const used = store.valuesUsedBy(PAGE_ID);
-    const water = NavalWeb.commonFields.waterInUse(used.water, core.waterAt15DegC);
-    const lineOf = (each) => ({
-      name: each.name, colour: seriesColour(models.indexOf(each)),
-      result: calculate(core, methods, each, requestFor(each, ship(), used, water), ship().maneuvering),
-    });
-    const newLines = [lineOf(model())];
-    for (const compared of models.filter((each) => comparedIds.has(each.id))) {
-      await wait(0);
+    const asked = linesToCalculate();
+    const linkedOf = new Map();  // ship -> the result of its Propulsion page
+    for (const each of asked.filter((line) => line.needsPropulsion)) {
+      if (propulsionLink.resultOf(each.ship) === null) frame.showProgress(true);
+      const linked = await propulsionLink.calculate(each.ship);
+      if (isCancelled() || linked === null) return;
+      linkedOf.set(each.ship, linked);
+    }
+    frame.showProgress(false);
+
+    const requestOf = (each) => each.requestWith(linkedOf.get(each.ship) ?? null);
+    const newLines = [];
+    for (const each of asked) {
+      if (newLines.length > 0) await wait(0);
       if (isCancelled()) return;
-      newLines.push(lineOf(compared));
+      const result = calculate(core, methods, each.model, requestOf(each), ship().maneuvering);
+      newLines.push({ name: each.name, colour: each.colour, result });
     }
     lines = newLines;
-    showResult();
+    inputs.showResult(lines[0].result);
+    showResults();
 
     const { result } = lines[0];
-    if (!result.isCalculated || result.inputs.maneuver === "free_running") return;
-    const request = requestFor(model(), ship(), used, water);
+    if (!result.isCalculated || result.inputs.maneuver === "free_running") {
+      isReady = true;
+      return;
+    }
+    const request = requestOf(asked[0]);
     await wait(IMO_DELAY_MS);
     if (isCancelled()) return;
     result.imoCriteria = core.imoCriteria(request);
     showOutput();
     showKeyResults();
+    isReady = true;
   }
 
   function markedTimeS() {
@@ -93,15 +130,19 @@ NavalWeb.createManeuveringPage = (core, store, app) => {
 
   // ----------------------------------------------------------------------- show
 
-  function showResult() {
-    inputs.showResult(lines[0].result);
+  function showResults() {
     showOutput();
     showKeyResults();
-    showTable("coefficients", graphs.coefficientsTable(lines[0], empiricalMethods));
+    showTable("coefficients", lines.length === 0 ? null : graphs.coefficientsTable(lines, empiricalMethods));
     showMoment();
   }
 
   function showOutput() {
+    if (lines.length === 0) {
+      frame.results.replaceChildren(element("p", { class: "muted" }, "Calculating…"));
+      app.showPhoneSummary([element("span", { class: "muted" }, "Calculating…")]);
+      return;
+    }
     const [{ result }, ...compared] = lines;
     const comparedWarnings = compared.flatMap((line) =>
       line.result.warnings.map((warning) => `${line.name}: ${warning.text}`));
@@ -114,15 +155,26 @@ NavalWeb.createManeuveringPage = (core, store, app) => {
     }
   }
 
-  const showTable = (id, { headings, rows }) => frame.tables[id].replaceChildren(table(headings, rows));
-  const showKeyResults = () => showTable("key_results", graphs.keyResultsTable(lines));
+  // content: { headings, rows }, or null as long as there is no result
+  const showTable = (id, content) =>
+    frame.tables[id].replaceChildren(...(content ? [table(content.headings, content.rows)] : []));
+  const showKeyResults = () => showTable("key_results", lines.length === 0 ? null : graphs.keyResultsTable(lines));
 
   // The graph and the table with the chosen moment
   function showMoment() {
-    const timeS = markedTimeS();
     const showsPath = graph().id === "path";
     pathArea.hidden = !showsPath;
     timeArea.hidden = showsPath;
+    if (lines.length === 0) {
+      const emptyText = "Calculating…";
+      pathChart.show({ lines: [], emptyText });
+      timeChart.show({ xs: [], columns: [], emptyText });
+      frame.showLegend([], "");
+      frame.notes.replaceChildren();
+      showTable("time_history", null);
+      return;
+    }
+    const timeS = markedTimeS();
     const at = lines[0].result.isCalculated ? `At ${graphs.timeText(timeS)} s` : "";
     if (showsPath) {
       const content = graphs.pathContent(lines, timeS);
@@ -158,38 +210,33 @@ NavalWeb.createManeuveringPage = (core, store, app) => {
     modelChoice.value = model().id;
     if (!graph()) graphId = "path";  // the new model has no speed and no drift
     setChoices(graphChoice, graphs.graphsFor(model()), graphId);
-    compareChoice.replaceChildren(...models.filter((each) => each !== model()).map((each) =>
-      button(each.name, () => toggleComparedModel(each.id), {
-        "aria-pressed": String(comparedIds.has(each.id)), style: `--curve: ${seriesColour(models.indexOf(each))}`,
-      })));
+    compare.show();
   }
 
   function show() {
-    if (shownShip !== ship()) {
-      shownShip = ship();
+    if (shownFor?.ship !== ship() || shownFor.model !== model()) {
+      // Results of another ship or model must not be seen beside the new choice.
+      shownFor = { ship: ship(), model: model() };
       chosenTimeS = null;
-      comparedIds = new Set();
-      inputs.forgetValues();
+      lines = [];
+      inputs.forgetResult();
     }
-    comparedIds.delete(model().id);
     showChoices();
     inputs.show();
+    showResults();
     showValidation();
     if (frame.isValidationShown()) calculateValidation();
+    frame.setModuleNotes([
+      { id: "model", module: model().id === "mmg" ? "maneuvering/mmg" : "maneuvering/nomoto", text: model().name },
+      { module: "maneuvering/maneuvers", text: "Maneuvers and IMO limits" },
+      { module: "maneuvering/empirical", text: "Empirical coefficients" }]);
     calculateNow();
   }
 
   // ---------------------------------------------------------- the user does something
 
-  function toggleComparedModel(id) {
-    if (!comparedIds.delete(id)) comparedIds.add(id);
-    showChoices();
-    calculateNow();
-  }
-
   function chooseModel(id) {
     store.change((each) => { each.modelId = id; });
-    chosenTimeS = null;
     show();
   }
 
@@ -200,13 +247,17 @@ NavalWeb.createManeuveringPage = (core, store, app) => {
 
   const modelChoice = choiceBox(models.map(({ id, name, group }) => ({ id, text: name, group })), "", chooseModel);
   const graphChoice = choiceBox(graphs.graphsFor(models[0]), graphId, chooseGraph);
-  const compareChoice = element("div", { class: "chips" });
+  const compare = NavalWeb.createCompareList(PAGE_ID, store, calculateNow, {
+    title: "Models", plural: "models",
+    others: () => models.filter((each) => each !== model()).map((each) =>
+      ({ id: each.id, name: each.name, colour: seriesColour(models.indexOf(each)) })),
+  });
   const frame = NavalWeb.createPageFrame(PAGE_ID,
-    { Model: modelChoice, Graph: graphChoice, "Compare with": compareChoice },
+    { Model: modelChoice, "Compare with": compare.node, Graph: graphChoice },
     [{ id: "key_results", title: "Key results" }, { id: "time_history", title: "Time history" },
       { id: "coefficients", title: "Coefficients" }]);
   frame.onValidationShown(calculateValidation);
-  const inputs = NavalWeb.createManeuveringInputs(frame.inputs, core, store, model, calculateSoon);
+  const inputs = NavalWeb.createManeuveringInputs(frame.inputs, core, store, propulsionLink, model, calculateSoon);
 
   const pathArea = frame.addChartArea();
   const timeArea = frame.addChartArea();
@@ -214,5 +265,21 @@ NavalWeb.createManeuveringPage = (core, store, app) => {
   const pathChart = NavalWeb.createPathChart(pathArea, (index) => chooseTime(pathTimes[index]));
   const timeChart = NavalWeb.createChart(timeArea, chooseTime);
 
-  return { id: PAGE_ID, title: "Maneuvering", main: frame.main, show, exampleForNewShip: () => model().id };
+  function methodIds() {
+    const [{ result }] = lines;
+    if (!result.isCalculated) return [];
+    return [model().id === "mmg" ? "maneuvering/mmg" : "maneuvering/nomoto",
+      ...(result.usesEmpiricalMethods ? ["maneuvering/empirical"] : []), "maneuvering/maneuvers"];
+  }
+
+  return {
+    id: PAGE_ID, title: "Maneuvering", main: frame.main, show, exampleForNewShip: () => model().id,
+    forFiles: {  // see calculation_reader.js
+      frame, chooseGraph, methodIds, graphs: () => graphs.graphsFor(model()), graphId: () => graphId, graphTableIds: [],
+      drawing: (width) => (graph().id === "path" ? pathChart : timeChart).drawingFor(width),
+      isReady: () => isReady,
+      ownView: () => ({}),
+      showOwnView: () => {},
+    },
+  };
 };

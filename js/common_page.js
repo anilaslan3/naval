@@ -5,6 +5,8 @@ globalThis.NavalWeb ??= {};
 NavalWeb.createCommonPage = (core, store, app) => {
   const { element, button } = NavalWeb.html;
   const { commonFields } = NavalWeb;
+  const { propulsionLink } = app;
+  const CALCULATION_DELAY_MS = 400;  // after the last typed character
   const form = NavalWeb.createFieldRows("common");
   const sections = element("div", { class: "sections" });
   const main = element("main", { class: "page common-page", id: "common-page", hidden: true },
@@ -47,34 +49,71 @@ NavalWeb.createCommonPage = (core, store, app) => {
           : deleteButtons()));
   }
 
-  const showMessages = () => {
-    const { values } = store.current();
-    form.showMessages([...commonFields.speedMessages(values), ...commonFields.emptyNotes(values),
+  function showMessages() {
+    const inUse = store.commonInUse();
+    const { hullSource } = store.current();
+    const { failure } = store.linkedHull();
+    const linked = propulsionLink.resultOf(store.current());
+    commonFields.showLinkedPropeller(form, inUse, linked);
+    form.showMessages([...commonFields.speedMessages(inUse.values), ...commonFields.propellerNotes(inUse, linked),
+      ...(hullSource === "hydrostatics_page" && failure ? [{ key: "hull_source", kind: "error", text: failure }] : []),
       ...commonFields.commonPageMessages(store, app.pages)]);
-  };
+  }
+
+  // The propeller of the Propulsion page depends on many of the values here.
+  let timer = 0;
+  function calculatePropellerSoon() {
+    clearTimeout(timer);
+    timer = setTimeout(async () => {
+      if (main.hidden || store.current().propellerSource !== commonFields.PROPULSION_PAGE) return;
+      const linked = await propulsionLink.calculate(store.current());
+      if (linked && !main.hidden) showMessages();
+    }, CALCULATION_DELAY_MS);
+  }
 
   function show() {
     const ship = store.current();
     form.rebuild(sections, () => [
       shipSection(ship),
-      ...commonFields.groups(form, ship, {
+      ...commonFields.groups(form, store.commonInUse(), propulsionLink.resultOf(ship), {
         waterAt15DegC: core.waterAt15DegC,
         currentWater: () => store.current().water,
         setValue(key, value) {
           store.setCommonValue(key, value);
-          showMessages();
+          // Another draft gives other values from the offsets.
+          if (ship.hullSource === "hydrostatics_page" && key.startsWith("draught_")) show();
+          else showMessages();
+          calculatePropellerSoon();
         },
         setWater(water) {
           const before = store.current().water.choice;
           store.setCommonWater(water);
           if (water.choice === before) showMessages();
           else show();
+          calculatePropellerSoon();
         },
-      }, { isEditable: true, hasManeuveringValues: true })
+        setPropellerSource(id) {
+          store.setCommonPropellerSource(id);
+          show();
+        },
+      }, {
+        isEditable: true, groupIds: ["speed", "all_dimensions", "water", "rudder", "propeller"],
+        hull: {
+          source: ship.hullSource,
+          choose(source) {
+            store.setHullSource(source);
+            show();
+          },
+        },
+      })
         .map(({ title, rows }) => section(title, ...rows)),
     ]);
     showMessages();
+    calculatePropellerSoon();
   }
 
-  return { id: "common", title: "Common", main, show };
+  return {
+    id: "common", title: "Common", main, show,
+    valueSections: () => [...sections.children].slice(1),  // for a file: without the section with the ship's name
+  };
 };

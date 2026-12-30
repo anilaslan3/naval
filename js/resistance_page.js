@@ -4,10 +4,10 @@
 globalThis.NavalWeb ??= {};
 
 NavalWeb.createResistancePage = (core, store, app) => {
-  const { element, button, choiceBox, table } = NavalWeb.html;
+  const { element, choiceBox, table } = NavalWeb.html;
   const { speed: speedText, force, power } = NavalWeb.numberText;
   const { seriesColour } = NavalWeb.chartScale;
-  const { curveSpeeds, tableSpeeds } = NavalWeb.shipFields;
+  const { curveSpeeds, tableSpeeds, shownName } = NavalWeb.shipFields;
   const { calculate, calculateCurve } = NavalWeb.resistanceCurve;
   const { graphColumns, tableColumns, valueOf, speedNotes } = NavalWeb.resistanceGraphs;
   const PAGE_ID = "resistance";
@@ -20,11 +20,11 @@ NavalWeb.createResistancePage = (core, store, app) => {
   const validationReports = new Map();  // method id -> reports, calculated when first needed
 
   let graphType = "total";
-  let comparedIds = new Set();
   let shownShip = null;
   let chosenSpeed = null;    // null: the speed of the ship
   let lines = [];            // the last complete calculation
   let calculationNumber = 0;
+  let isReady = false;       // the lines have all results of the present inputs
   let timer = 0;
 
   const ship = () => store.current();
@@ -36,24 +36,38 @@ NavalWeb.createResistancePage = (core, store, app) => {
 
   // ------------------------------------------------------------------ calculate
 
-  function calculateAt(eachMethod) {
-    const used = store.valuesUsedBy(PAGE_ID);
+  function calculateAt(eachMethod, eachShip) {
+    const used = store.valuesUsedBy(PAGE_ID, eachShip);
     const water = NavalWeb.commonFields.waterInUse(used.water, core.waterAt15DegC);
     const shipValues = {
       ...used.values,
       water_density_kg_per_m3: water.densityKgPerM3,
       water_kinematic_viscosity_m2_per_s: water.kinematicViscosityM2PerS,
     };
-    const inputs = { ...ship().methodInputs[eachMethod.id] };
+    const inputs = { ...eachShip.methodInputs[eachMethod.id] };
     return (speedKnots) => calculate(core, eachMethod, shipValues, inputs, speedKnots);
   }
 
-  function nameWithCorrection(eachMethod) {
-    const isCorrected = ship().methodInputs[eachMethod.id].apply_blount_fox_correction === 1;
-    return isCorrected ? `${eachMethod.name} + Blount-Fox` : eachMethod.name;
+  const isCorrected = (eachMethod, eachShip) => eachShip.methodInputs[eachMethod.id].apply_blount_fox_correction === 1;
+  const methodName = (eachMethod, eachShip) =>
+    (isCorrected(eachMethod, eachShip) ? `${eachMethod.name} + Blount-Fox` : eachMethod.name);
+
+  // The open ship with the chosen method is the first line. Then the compared ships or methods.
+  function newLinesToCalculate() {
+    const lineOf = (name, colour, eachMethod, eachShip) =>
+      ({ name, colour, calculateAt: calculateAt(eachMethod, eachShip), markedResult: null, points: [] });
+    const comparedShips = compare.comparedShips();
+    if (comparedShips.length > 0) {
+      return [ship(), ...comparedShips].map((each, i) => lineOf(
+        shownName(each) + (isCorrected(method(), each) ? ` (${methodName(method(), each)})` : ""), seriesColour(i), method(), each));
+    }
+    const comparedIds = compare.comparedMethodIds();
+    return [method(), ...methods.filter(({ id }) => comparedIds.includes(id))].map((each) =>
+      lineOf(methodName(each, ship()), seriesColour(methods.indexOf(each)), each, ship()));
   }
 
   function calculateSoon() {
+    isReady = false;
     clearTimeout(timer);
     timer = setTimeout(calculateNow, CALCULATION_DELAY_MS);
   }
@@ -62,6 +76,7 @@ NavalWeb.createResistancePage = (core, store, app) => {
   async function calculateNow() {
     clearTimeout(timer);
     calculationNumber += 1;
+    isReady = false;
     const thisCalculation = calculationNumber;
     const isCancelled = () => thisCalculation !== calculationNumber || frame.main.hidden;
     if (frame.main.hidden) return;  // show() calculates when the page is opened again
@@ -69,15 +84,8 @@ NavalWeb.createResistancePage = (core, store, app) => {
     const { lowest_speed_knots: lowest, highest_speed_knots: highest } = values();
     if (chosenSpeed !== null && !(chosenSpeed >= lowest && chosenSpeed <= highest)) chosenSpeed = null;
 
-    const drawnMethods = [method(), ...methods.filter((each) => comparedIds.has(each.id))];
     const speeds = curveSpeeds(values());
-    const newLines = drawnMethods.map((each) => ({
-      name: nameWithCorrection(each),
-      colour: seriesColour(methods.indexOf(each)),
-      calculateAt: calculateAt(each),
-      markedResult: null,
-      points: [],
-    }));
+    const newLines = newLinesToCalculate();
     for (const line of newLines) {
       if (markedSpeed() !== null) line.markedResult = line.calculateAt(markedSpeed());
     }
@@ -91,6 +99,7 @@ NavalWeb.createResistancePage = (core, store, app) => {
     }
     lines = newLines;
     showGraphAndTable();
+    isReady = true;
   }
 
   function chooseSpeed(speedKnots) {
@@ -114,7 +123,7 @@ NavalWeb.createResistancePage = (core, store, app) => {
     const [line, ...compared] = shownLines;
     NavalWeb.resistanceResults.show(frame.results, {
       shipName: ship().name,
-      methodName: line.name,
+      methodName: methodName(method(), ship()),
       speed: markedSpeed(),
       shipSpeed: shipSpeed(),
       result: line.markedResult,
@@ -185,13 +194,11 @@ NavalWeb.createResistancePage = (core, store, app) => {
   function showChoices() {
     methodChoice.value = method().id;
     graphChoice.value = graphType;
-    compareChoice.replaceChildren(...methods.filter((each) => each !== method()).map((each) =>
-      button(each.name, () => toggleComparedMethod(each.id), {
-        "aria-pressed": String(comparedIds.has(each.id)), style: `--curve: ${seriesColour(methods.indexOf(each))}`,
-      })));
+    compare.show();
   }
 
   function showValidation() {
+    if (app.isForFiles) return;
     const { id, validations } = method();
     if (!validationReports.has(id)) validationReports.set(id, core.validationReports(id));
     const reports = validationReports.get(id);
@@ -203,21 +210,25 @@ NavalWeb.createResistancePage = (core, store, app) => {
     if (shownShip !== ship()) {
       shownShip = ship();
       chosenSpeed = null;
-      comparedIds = new Set();
     }
-    comparedIds.delete(method().id);
+    leaveComponentsGraph();
     showChoices();
     inputs.show();
     showValidation();
+    frame.setModuleNotes([{ module: `resistance/${method().id}`, text: method().name }]);
     calculateNow();
   }
 
   // ---------------------------------------------------------- the user does something
 
-  function toggleComparedMethod(id) {
-    if (!comparedIds.delete(id)) comparedIds.add(id);
-    if (graphType === "components") graphType = "total";  // that graph belongs to one method
-    showChoices();
+  // The components belong to one method and one ship, so there is no comparison of them.
+  function leaveComponentsGraph() {
+    if (graphType === "components" && compare.comparesAnything()) graphType = "total";
+  }
+
+  function compareOthers() {
+    leaveComponentsGraph();
+    graphChoice.value = graphType;
     calculateNow();
   }
 
@@ -229,23 +240,38 @@ NavalWeb.createResistancePage = (core, store, app) => {
 
   function chooseGraph(id) {
     graphType = id;
-    if (graphType !== "components" || comparedIds.size === 0) {
+    if (graphType !== "components" || !compare.comparesAnything()) {
       showGraphAndTable();
       return;
     }
-    comparedIds = new Set();  // the components belong to one method
-    showChoices();
+    compare.clear();
     calculateNow();
   }
 
   const methodChoice = choiceBox(methods.map((each) =>
     ({ id: each.id, text: `${each.name} (${each.hullType.toLowerCase()})` })), "", chooseMethod);
   const graphChoice = choiceBox(GRAPHS, graphType, chooseGraph);
-  const compareChoice = element("div", { class: "chips" });
+  const compare = NavalWeb.createCompareList(PAGE_ID, store, compareOthers, {
+    title: "Methods", plural: "methods",
+    others: () => methods.filter((each) => each !== method()).map((each) =>
+      ({ id: each.id, name: each.name, colour: seriesColour(methods.indexOf(each)) })),
+  });
   const frame = NavalWeb.createPageFrame(PAGE_ID,
-    { Method: methodChoice, Graph: graphChoice, "Compare with": compareChoice });
+    { Method: methodChoice, "Compare with": compare.node, Graph: graphChoice });
   const inputs = NavalWeb.createResistanceInputs(frame.inputs, core, store, method, calculateSoon);
   const chart = NavalWeb.createChart(frame.addChartArea(), chooseSpeed);
 
-  return { id: PAGE_ID, title: "Resistance", main: frame.main, show, exampleForNewShip: () => method().id };
+  const hasAnyResult = ({ markedResult, points }) =>
+    [markedResult, ...points.map(({ result }) => result)].some((result) => result?.isCalculated);
+  return {
+    id: PAGE_ID, title: "Resistance", main: frame.main, show, exampleForNewShip: () => method().id,
+    forFiles: {  // see calculation_reader.js
+      frame, chooseGraph, graphs: () => GRAPHS, graphId: () => graphType, graphTableIds: ["table"],
+      drawing: chart.drawingFor,
+      isReady: () => isReady,
+      methodIds: () => (hasAnyResult(lines[0]) ? [`resistance/${method().id}`] : []),
+      ownView: () => ({}),
+      showOwnView: () => {},
+    },
+  };
 };

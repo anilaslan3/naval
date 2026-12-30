@@ -46,6 +46,8 @@ NavalWeb.numberText = (() => {
     fixed(kilonewtons, kilonewtons !== 0 && Math.abs(kilonewtons) < 1 ? 3 : 1);
 
   const power = (kilowatts) => fixed(kilowatts, Math.abs(kilowatts) < 100 ? 1 : 0);
+  const fuel = (amount) => fixed(amount, amount < 100 ? 1 : 0);
+  const volume = (cubicMetres) => fixed(cubicMetres, cubicMetres < 10 ? 3 : 1);
 
   // "12°", "0.34°/s", "26 kn"
   function withUnit(number, unit) {
@@ -57,5 +59,5 @@ NavalWeb.numberText = (() => {
   const otherResult = ({ value, unit, digits, digitsAreSignificant }) =>
     withUnit(digitsAreSignificant ? significant(value, digits) : fixed(value, digits), unit);
 
-  return { parse, fixed, significant, input, speed, force, power, withUnit, otherResult };
+  return { parse, fixed, significant, input, speed, force, power, fuel, volume, withUnit, otherResult };
 })();

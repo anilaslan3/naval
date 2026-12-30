@@ -6,19 +6,40 @@ globalThis.NavalWeb ??= {};
 NavalWeb.startApp = (core) => {
   const { element, button, setChoices, byId } = NavalWeb.html;
   const FIRST_PAGE = "resistance";  // as in the desktop program
+  const USUAL_PHONE_VIEWS = { inputs: "Inputs", graph: "Graph", output: "Results" };
 
-  const store = NavalWeb.createShipStore(core.resistanceMethods(), core.maneuveringModels(), core.defaultManeuvers());
+  const loading = core.loadingConditionsDefinitions();
+  const describedPages = {
+    hydrostatics: core.hydrostaticsDefinitions(), loading_conditions: loading, stability: core.stabilityDefinitions(),
+    shaft: core.shaftDefinitions(), rudder: core.rudderDefinitions(), seakeeping: core.seakeepingDefinitions(),
+  };
+  // The SL-7 has three ships: with the drafts of the published hydrostatic values, with the displacement and KG
+  // of the published righting levers, and with a speed and a sea that are not from a publication.
+  const { hydrostatics, stability, rudder, seakeeping } = describedPages;
+  const sl7Loading = { ...loading.page.defaultInputs, conditions: loading.exampleConditions };
+  hydrostatics.examples = [{ id: "hydrostatics", name: "SL-7 example", shipValues: hydrostatics.example.shipValues,
+    inputs: { hydrostatics: hydrostatics.example.inputs, loading_conditions: sl7Loading } }];
+  stability.examples = [{ id: "stability", name: "SL-7 stability example", shipValues: stability.example.shipValues,
+    inputs: { ...stability.example.inputs, loading_conditions: sl7Loading } }];
+  rudder.examples = [{ id: "rudder", name: "Rudder example", shipValues: rudder.example.shipValues, inputs: { rudder: rudder.example.inputs } }];
+  seakeeping.examples = [{ id: "seakeeping", name: "SL-7 seakeeping example", ...seakeeping.example }];
+  const createStore = (settings) => NavalWeb.createShipStore(core.resistanceMethods(), core.maneuveringModels(),
+    core.defaultManeuvers(), core.propulsionDefinitions(), describedPages,
+    (shipValues, inputs) => core.linkedHull({ shipValues, inputs }), settings);
+  const store = createStore({ isKept: true });
+  const propulsionLink = NavalWeb.createPropulsionLink(core, store);
   const pages = [];
   let shownPage = null;
 
   function showShipNames() {
-    setChoices(byId("ship"), store.ships.map(({ id, name }) => ({ id, text: name || "Ship without a name" })),
+    setChoices(byId("ship"), store.ships.map((ship) => ({ id: ship.id, text: NavalWeb.shipFields.shownName(ship) })),
       store.current().id);
   }
 
   // What the pages can ask for.
   const app = {
     pages,
+    propulsionLink,
     showShipNames,
     // Another ship, a new one, or one less
     changeShips(change) {
@@ -35,8 +56,8 @@ NavalWeb.startApp = (core) => {
       else location.hash = "common";
     },
     // For a page without a result: the way to a ship that has all values for it
-    exampleButtons(methodOrModelId) {
-      const example = store.exampleOf(methodOrModelId);
+    exampleButtons(exampleId) {
+      const example = store.exampleOf(exampleId);
       return example === store.current() ? []
         : [button(`Open the ${example.name}`, () => app.changeShips(() => store.select(example.id)))];
     },
@@ -45,12 +66,31 @@ NavalWeb.startApp = (core) => {
       byId("phone-summary").classList.toggle("is-error", isError);
       byId("phone-summary").replaceChildren(...parts);
     },
+    createHiddenPages,
   };
 
-  pages.push(NavalWeb.createCommonPage(core, store, app), NavalWeb.createResistancePage(core, store, app),
-    NavalWeb.createManeuveringPage(core, store, app));
+  const createValuePages = (ofStore, ofApp) => [
+    NavalWeb.createCommonPage, NavalWeb.createHydrostaticsPage, NavalWeb.createLoadingConditionsPage,
+    NavalWeb.createStabilityPage, NavalWeb.createResistancePage, NavalWeb.createPropulsionPage, NavalWeb.createShaftPage,
+    NavalWeb.createManeuveringPage, NavalWeb.createRudderPage, NavalWeb.createSeakeepingPage,
+  ].map((createPage) => createPage(core, ofStore, ofApp));
+
+  // A second set of the pages for one ship, with which calculation_reader.js makes the content of a file. It is not
+  // a part of the document, so nobody sees it.
+  function createHiddenPages() {
+    const hiddenStore = createStore({ isKept: false });
+    const hiddenApp = {
+      pages: [], propulsionLink: NavalWeb.createPropulsionLink(core, hiddenStore), isForFiles: true,
+      showShipNames() {}, changeShips() {}, addNewShip() {}, exampleButtons: () => [], showPhoneSummary() {},
+    };
+    hiddenApp.pages.push(...createValuePages(hiddenStore, hiddenApp));
+    return { store: hiddenStore, pages: hiddenApp.pages, propulsionLink: hiddenApp.propulsionLink };
+  }
+
+  pages.push(...createValuePages(store, app), NavalWeb.createOutputPage(core, store, app));
 
   function showPage(id) {
+    shownPage?.hide?.();
     shownPage = pages.find((page) => page.id === id) ?? pages.find((page) => page.id === FIRST_PAGE);
     for (const page of pages) page.main.hidden = page !== shownPage;
     document.body.dataset.page = shownPage.id;
@@ -60,9 +100,20 @@ NavalWeb.startApp = (core) => {
       else link.removeAttribute("aria-current");
     }
     byId("page-choice").value = shownPage.id;
+    showPhoneViews(shownPage.phoneViews ?? USUAL_PHONE_VIEWS);
     store.keepPageId(shownPage.id);
     window.scrollTo(0, 0);
     shownPage.show();
+  }
+
+  // names: { <view>: the text of its button }, "graph" is always one of them
+  function showPhoneViews(names) {
+    for (const button of document.querySelectorAll("[data-shows]")) {
+      const name = names[button.dataset.shows];
+      button.hidden = name === undefined;
+      button.textContent = name ?? "";
+    }
+    if (!names[document.body.dataset.view]) showPhoneView("graph");
   }
 
   function showPhoneView(name) {

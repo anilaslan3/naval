@@ -28,13 +28,13 @@ NavalWeb.resistanceGraphs = (() => {
     }));
   }
 
-  // The curves of the graph. A line is one method: { name, colour, points, markedResult }.
+  // The curves of the graph. A line is one method or one ship: { name, colour, points, markedResult }.
   function graphColumns(lines, graphType) {
     if (graphType === "components") return componentColumns(lines[0]);
     return lines.map((line) => (graphType === "power" ? powerColumn(line) : totalColumn(line)));
   }
 
-  // One method alone has its resistance and its power side by side in the table.
+  // One line alone has its resistance and its power side by side in the table.
   function tableColumns(lines, graphType) {
     if (lines.length === 1 && graphType !== "components") {
       return [totalColumn(lines[0], "Resistance"), powerColumn(lines[0], "Effective power")];

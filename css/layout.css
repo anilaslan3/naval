@@ -15,19 +15,26 @@ body { min-height: 100dvh; }
 .program-name { font-size: 15px; font-weight: 400; color: var(--muted-text); }
 .page-links { display: flex; gap: 2px; margin-right: auto; }
 .page-links a {
-  padding: 6px 12px;
+  padding: 6px 8px;
+  white-space: nowrap;
   border-radius: 4px;
   color: var(--text);
   text-decoration: none;
 }
 .page-links a:hover { background: var(--bar); }
 .page-links a[aria-current="page"] { background: var(--selected); font-weight: 700; }
-.page-choice { display: none; }
+.page-choice { display: none; margin-right: auto; }
+/* Not enough room for all links in one line */
+@media (max-width: 1399.98px) {
+  .page-links { display: none; }
+  .page-choice { display: block; }
+  .page-choice select { font-weight: 700; }
+}
 .ship-choice { min-width: 0; }
 .ship-choice select { width: 210px; }
 
 .column { min-width: 0; }
-.charts { height: 360px; }
+.charts { position: relative; height: 360px; }
 .chart { height: 100%; }
 .phone-bar { display: none; }
 .start-message { padding: 48px 16px; text-align: center; color: var(--muted-text); }
@@ -73,9 +80,9 @@ body.is-loading .top-bar, body.is-loading .phone-bar { visibility: hidden; }
 
 /* ------------------------------------------------------------------- phones */
 @media (max-width: 699.98px) {
-  .program-name, .page-links, .not-on-phones { display: none; }
-  .page-choice { display: block; flex: 1 1 150px; min-width: 0; }
-  .page-choice select { width: 100%; font-weight: 700; }
+  .program-name, .not-on-phones { display: none; }
+  .page-choice { flex: 1 1 150px; min-width: 0; }
+  .page-choice select { width: 100%; }
   .top-bar {
     position: sticky;
     top: 0;
@@ -117,7 +124,7 @@ body.is-loading .top-bar, body.is-loading .phone-bar { visibility: hidden; }
   }
   .phone-summary .muted { font-weight: 400; }
   .phone-summary.is-error { color: var(--error); }
-  .phone-views { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .phone-views { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
   .phone-views button { height: 48px; border: 0; border-top: 3px solid transparent; border-radius: 0; background: none; }
   .phone-views button[aria-current="true"] { border-top-color: var(--accent); font-weight: 700; }
 }

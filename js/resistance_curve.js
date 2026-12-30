@@ -16,15 +16,20 @@ NavalWeb.resistanceCurve = (() => {
     return rest.charAt(0).toUpperCase() + rest.slice(1);
   }
 
+  // "Savitsky needs: Breadth, Deadrise." The core gives only the names of the missing inputs.
+  function missingInputsText(method, missingFieldKeys) {
+    const labels = missingFieldKeys.map((key) => NavalWeb.shipFields.labelOf(key)
+      ?? method.fields.find((field) => field.key === key).label);
+    const text = `${method.name} needs: ${labels.join(", ")}`;
+    return text.endsWith(".") ? text : `${text}.`;
+  }
+
   // The result of the core, with `failureReason` and `failureFieldKeys` when there is none.
   function calculate(core, method, shipValues, methodInputs, speedKnots) {
     const result = core.calculateResistance(method.id,
       { ...shipValues, ship_speed_knots: speedKnots }, methodInputs);
     if (result.missingFieldKeys.length > 0) {
-      const labels = result.missingFieldKeys.map((key) => NavalWeb.shipFields.labelOf(key)
-        ?? method.fields.find((field) => field.key === key).label);
-      const text = `${method.name} needs: ${labels.join(", ")}`;
-      result.failureReason = text.endsWith(".") ? text : `${text}.`;
+      result.failureReason = missingInputsText(method, result.missingFieldKeys);
       result.failureFieldKeys = result.missingFieldKeys;
     } else if (result.failure) {
       result.failureReason = withoutMethodName(result.failure.text, method);
@@ -92,5 +97,5 @@ NavalWeb.resistanceCurve = (() => {
     });
   }
 
-  return { calculate, calculateCurve, gapNotes, curveWarnings, hasWarning };
+  return { missingInputsText, calculate, calculateCurve, gapNotes, curveWarnings, hasWarning };
 })();

@@ -22,6 +22,9 @@ NavalWeb.shipFields = (() => {
     { key: "draught_aft_m", label: "Draft aft", unit: "m" },
     { key: "displacement_volume_m3", label: "Displacement volume", unit: "m³" },
   ];
+  const centreOfGravityHeight = [
+    { key: "vertical_centre_of_gravity_m", label: "KG above base", unit: "m" },
+  ];
   const centreOfGravity = [
     { key: "centre_of_gravity_from_midship_m", label: "LCG forward of midship", unit: "m", mayBeNegative: true },
   ];
@@ -33,15 +36,26 @@ NavalWeb.shipFields = (() => {
   ];
   const propeller = [
     { key: "propeller_diameter_m", label: "Propeller diameter", unit: "m" },
-    { key: "propeller_rotation_rate_rpm", label: "Propeller speed", unit: "rpm",
-      emptyNote: "Empty: the speed that keeps the start speed of the ship" },
+    { key: "propeller_rotation_rate_rpm", label: "Propeller speed", unit: "rpm" },
   ];
-  const all = [...speed, ...mainDimensions, ...centreOfGravity, ...rudder, ...propeller];
+  const all = [...speed, ...mainDimensions, ...centreOfGravityHeight, ...centreOfGravity, ...rudder, ...propeller];
   const fieldOf = (key) => all.find((field) => field.key === key);
 
   const waterChoices = [
     { id: "seawater", text: "Sea, 15 °C" },
     { id: "fresh_water", text: "Fresh, 15 °C" },
+    { id: "own_values", text: "Own values" },
+  ];
+
+  // Common can take these from the offsets of the Hydrostatics page.
+  const linkedHullKeys = ["waterline_length_m", "moulded_breadth_m", "displacement_volume_m3"];
+  const hullSources = [
+    { id: "own_values", text: "Own values" },
+    { id: "hydrostatics_page", text: "Hydrostatics page" },
+  ];
+  // Where the diameter and the speed of the propeller come from
+  const propellerSources = [
+    { id: "propulsion_page", text: "Propulsion page" },
     { id: "own_values", text: "Own values" },
   ];
 
@@ -94,8 +108,11 @@ NavalWeb.shipFields = (() => {
     return speeds;
   }
 
+  const shownName = ({ name }) => name || "Ship without a name";
+
   return {
-    speed, mainDimensions, centreOfGravity, rudder, propeller, all, fieldOf, waterChoices, labelOf,
-    speedRangeProblems, tableSpeeds, curveSpeeds,
+    speed, mainDimensions, centreOfGravityHeight, centreOfGravity, rudder, propeller, all, fieldOf, waterChoices, labelOf,
+    linkedHullKeys, hullSources, propellerSources,
+    speedRangeProblems, tableSpeeds, curveSpeeds, shownName,
   };
 })();

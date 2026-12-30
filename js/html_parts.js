@@ -35,6 +35,21 @@ NavalWeb.html = (() => {
     element("p", {}, name),
   ];
 
+  // A check with its sign. kind: "ok", "warning" or "information"
+  function checkRow(kind, name, text) {
+    const sign = { ok: "✓", warning: "!", information: "i" }[kind];
+    return element("div", { class: `check-row is-${kind}` },
+      element("span", { class: "sign", "aria-hidden": "true" }, sign),
+      element("div", {}, element("p", {}, name), element("p", { class: "muted" }, text)));
+  }
+
+  // The warnings with a title that counts them, or nothing
+  function warningBoxes(texts) {
+    if (texts.length === 0) return [];
+    return [element("h2", {}, texts.length === 1 ? "1 warning" : `${texts.length} warnings`),
+      ...texts.map((text) => box("warning", text))];
+  }
+
   // A drop-down. options: [{ id, text, isDisabled, group }]. Neighbours with the same group get its
   // name as a heading.
   function choiceBox(options, chosenId, onChoose, attributes = {}) {
@@ -56,7 +71,7 @@ NavalWeb.html = (() => {
     }
   }
 
-  // Parts of which one is shown: [{ id, title }]. Gives { bar, panels: { <id>: element }, show, titleOf }.
+  // Parts of which one is shown: [{ id, title }]. Gives { bar, panels: { <id>: element }, show, shownId, setTitle }.
   function tabs(name, parts, onShown = () => {}) {
     const buttons = {};
     const panels = {};
@@ -77,20 +92,21 @@ NavalWeb.html = (() => {
       bar: element("div", { class: "tabs", role: "tablist" }, ...Object.values(buttons)),
       panels,
       show,
+      shownId: () => parts.find(({ id }) => !panels[id].hidden).id,
       setTitle: (id, title) => { buttons[id].textContent = title; },
     };
   }
 
-  // rows: [{ name, cells: [{ text, note, hasWarning }], isMarked, onChoose, chooseText }]. With
-  // onChoose the row can be clicked, and its name is a button for the keyboard.
+  // rows: [{ name, cells: [{ text, note, hasWarning }], isMarked, hasWarning, onChoose, chooseText }].
+  // With onChoose the row can be clicked, and its name is a button for the keyboard.
   function table(headings, rows) {
     const cell = ({ text, note, hasWarning }) =>
       element("td", { class: hasWarning ? "has-warning" : null, title: note || null }, text);
+    const nameCell = ({ name, hasWarning, onChoose, chooseText }) => element("th", {
+      scope: "row", class: `${onChoose ? "is-button" : ""} ${hasWarning ? "has-warning" : ""}`.trim() || null,
+    }, onChoose ? element("button", { type: "button", class: "row-button", "aria-label": chooseText }, name) : name);
     const rowOf = (row) => element("tr", { class: row.isMarked ? "is-marked" : null, onclick: row.onChoose },
-      element("th", { scope: "row", class: row.onChoose ? "is-button" : null }, row.onChoose
-        ? element("button", { type: "button", class: "row-button", "aria-label": row.chooseText }, row.name)
-        : row.name),
-      ...row.cells.map(cell));
+      nameCell(row), ...row.cells.map(cell));
     return element("table", {},
       element("thead", {}, element("tr", {}, ...headings.map((text) => element("th", { scope: "col" }, text)))),
       element("tbody", {}, ...rows.map(rowOf)));
@@ -98,5 +114,7 @@ NavalWeb.html = (() => {
 
   const byId = (id) => document.getElementById(id);
 
-  return { element, svg, button, box, nameValueRow, largeNumber, choiceBox, setChoices, tabs, table, byId };
+  return {
+    element, svg, button, box, nameValueRow, largeNumber, checkRow, warningBoxes, choiceBox, setChoices, tabs, table, byId,
+  };
 })();

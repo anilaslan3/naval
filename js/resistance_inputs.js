@@ -60,9 +60,8 @@ NavalWeb.createResistanceInputs = (container, core, store, shownMethod, onChange
 
   // Marks the boxes that the result at the speed of the ship is about.
   function showMessages(result) {
-    const ship = store.current();
     const messages = [...commonFields.speedMessages(store.valuesUsedBy(PAGE_ID).values),
-      ...commonFields.pageMessages(ship, PAGE_ID)];
+      ...commonFields.pageMessages(store, PAGE_ID)];
     const add = (key, kind, text) => { if (key) messages.push({ key, kind, text }); };
     for (const key of result?.missingFieldKeys ?? []) add(key, "error", "Enter a number");
     add(result?.failure?.fieldKeys[0], "error", result?.failureReason);

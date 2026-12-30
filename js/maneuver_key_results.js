@@ -4,7 +4,7 @@
 globalThis.NavalWeb ??= {};
 
 NavalWeb.maneuverKeyResults = (() => {
-  const { fixed, input: inputText, withUnit } = NavalWeb.numberText;
+  const { fixed, significant, input: inputText, withUnit } = NavalWeb.numberText;
 
   const angleText = (angle) => (angle === null ? "-" : inputText(angle));
 
@@ -116,5 +116,11 @@ NavalWeb.maneuverKeyResults = (() => {
   const valueText = ({ value, unit, decimals }) => (value === null ? "-" : withUnit(fixed(value, decimals), unit));
   const lengthsText = ({ inShipLengths }) => (inShipLengths === null ? "-" : `${fixed(inShipLengths, 2)} L`);
 
-  return { maneuverSummary, imoChecks, keyResults, valueText, lengthsText };
+  // How well k0, k1 and k2 follow the propeller of the Propulsion page
+  const thrustFitTexts = (fit) => ({
+    error: significant(fit.largestError, 2),
+    range: `at J ${fixed(fit.advanceCoefficientOfLargestError, 2)}, fit from J 0 to ${fixed(fit.largestAdvanceCoefficient, 2)}`,
+  });
+
+  return { maneuverSummary, imoChecks, keyResults, valueText, lengthsText, thrustFitTexts };
 })();

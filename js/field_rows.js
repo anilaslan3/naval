@@ -79,7 +79,9 @@ NavalWeb.createFieldRows = (pageId) => {
     for (const [key, { node, note }] of rows) {
       const { kind, text } = shown.get(key) ?? { kind: "note", text: note };
       for (const each of ["changed", "warning", "error"]) node.classList.toggle(`is-${each}`, each === kind);
-      node.querySelector(".field-note").textContent = text;
+      const noteNode = node.querySelector(".field-note");
+      noteNode.textContent = text;
+      noteNode.classList.toggle("is-message", shown.has(key));  // not the explanation that is always there
     }
   }
 
@@ -95,6 +97,9 @@ NavalWeb.createFieldRows = (pageId) => {
   return {
     row, numberBox, choiceRow, group, showMessages, rebuild,
     rowOf: (key) => rows.get(key)?.node,
+    // The value of a locked box, which a calculation gives
+    showNumber: (key, value) => { rows.get(key).node.querySelector("input").value = numberInBox(value); },
+    shownNumber: (key) => parse(rows.get(key).node.querySelector("input").value),
     openGroup: (id, isOpen) => groupIsOpen.set(id, isOpen),
   };
 };

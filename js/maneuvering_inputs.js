@@ -3,12 +3,12 @@
 // shown model. Every coefficient has its own source: a method, or an own value.
 globalThis.NavalWeb ??= {};
 
-NavalWeb.createManeuveringInputs = (container, core, store, shownModel, onChange) => {
+NavalWeb.createManeuveringInputs = (container, core, store, propulsionLink, shownModel, onChange) => {
   const { element, button, choiceBox } = NavalWeb.html;
   const { commonFields } = NavalWeb;
   const { significant } = NavalWeb.numberText;
   const { isComplete } = NavalWeb.maneuverCalculation;
-  const { maneuverSummary } = NavalWeb.maneuverKeyResults;
+  const { maneuverSummary, thrustFitTexts } = NavalWeb.maneuverKeyResults;
   const PAGE_ID = "maneuvering";
   const OWN_VALUE = "own_value";
   const SHOWN_DIGITS = 4;
@@ -25,7 +25,10 @@ NavalWeb.createManeuveringInputs = (container, core, store, shownModel, onChange
 
   const empiricalMethods = core.empiricalMethods();
   const form = NavalWeb.createFieldRows(PAGE_ID);
-  let shownValues = {};          // the used value of every coefficient, from the last result
+  const NO_RESULT = {
+    coefficients: {}, methodValues: {}, thrustCurveFit: null, missingFieldKeys: [], failure: null, warnings: [],
+  };
+  let result = NO_RESULT;            // the last one of this ship and model
   let coefficientBoxes = new Map();  // key -> { source, value }
   let maneuverGroup = null;
 
@@ -106,7 +109,7 @@ NavalWeb.createManeuveringInputs = (container, core, store, shownModel, onChange
 
   // An own value starts at the value that was shown until now.
   function startOwnValueAtShown(coefficients, key) {
-    const shown = shownValues[key];
+    const shown = result.coefficients[key];
     if (coefficients[key].source !== OWN_VALUE && shown !== undefined) {
       coefficients[key].ownValue = Number(shown.toFixed(OWN_VALUE_DECIMALS));
     }
@@ -198,18 +201,25 @@ NavalWeb.createManeuveringInputs = (container, core, store, shownModel, onChange
       coefficientBoxes = new Map();
       return [
         commonFields.pageGroup(form, PAGE_ID, store, core.waterAt15DegC, changed,
-          { hasManeuveringValues: true, isOpen: false }),  // this page has many inputs of its own
+          { hasManeuveringValues: true, isOpen: false, linked: propulsionLink.resultOf(store.current()) }),
         makeManeuverGroup(),
         ...GROUPS.map(coefficientGroup).filter(Boolean),
       ];
     });
-    showValues(shownValues, {});
+    showResultValues();
   };
+
+  function showResultValues() {
+    showCoefficients();
+    commonFields.showLinkedPropeller(form, store.valuesUsedBy(PAGE_ID), propulsionLink.resultOf(store.current()));
+    maneuverGroup.querySelector(".group-summary").textContent = maneuverSummary(inputs());
+    showMessages();
+  }
 
   // The values of the methods beside their coefficients. A method without a value for this ship
   // cannot be chosen.
-  function showValues(values, methodValues) {
-    shownValues = values;
+  function showCoefficients() {
+    const { coefficients: values, methodValues } = result;
     for (const [key, { source, value }] of coefficientBoxes) {
       if (source.value !== OWN_VALUE) {
         value.value = values[key] === undefined ? "" : significant(values[key], SHOWN_DIGITS);
@@ -222,13 +232,16 @@ NavalWeb.createManeuveringInputs = (container, core, store, shownModel, onChange
     }
   }
 
-  const needsResistanceInputs = () => shownModel().id === "mmg"
-    && inputs().coefficients[RESISTANCE_KEY].source !== OWN_VALUE;
+  const isMmg = () => shownModel().id === "mmg";
+  const needsResistanceInputs = () => isMmg() && inputs().coefficients[RESISTANCE_KEY].source !== OWN_VALUE;
+  const usesPropeller = () => isMmg()
+    || shownModel().coefficients.some((coefficient) => sourceOf(coefficient) === "mmg_values");
 
-  function showMessages(result) {
+  function showMessages() {
     const ship = store.current();
-    const messages = [...commonFields.pageMessages(ship, PAGE_ID)];
-    if (shownModel().id === "mmg") messages.push(...commonFields.emptyNotes(store.valuesUsedBy(PAGE_ID).values));
+    const messages = [...commonFields.pageMessages(store, PAGE_ID), ...(usesPropeller()
+      ? commonFields.propellerNotes(store.valuesUsedBy(PAGE_ID), propulsionLink.resultOf(ship))
+      : [{ key: "propeller_source", kind: "note", text: "The Nomoto model does not use the propeller." }])];
     const add = (keys, kind, text) => {
       const key = keys.find((each) => form.rowOf(each));
       if (key) messages.push({ key, kind, text });
@@ -236,6 +249,10 @@ NavalWeb.createManeuveringInputs = (container, core, store, shownModel, onChange
     for (const key of result.missingFieldKeys) add([key], "error", "Enter a number");
     if (result.failure) add(result.failure.fieldKeys, "error", result.failure.text);
     for (const warning of result.warnings) add(warning.fieldKeys, "warning", warning.text);
+    if (result.thrustCurveFit) {
+      const { error, range } = thrustFitTexts(result.thrustCurveFit);
+      add(["thrust_k2"], "note", `Largest fit error ${error} in KT ${range}`);
+    }
     if (needsResistanceInputs()) {  // below the message of the row, if it has one
       const kind = messages.findLast(({ key }) => key === RESISTANCE_KEY)?.kind ?? "changed";
       add([RESISTANCE_KEY], kind, RESISTANCE_NOTE);
@@ -248,11 +265,10 @@ NavalWeb.createManeuveringInputs = (container, core, store, shownModel, onChange
 
   return {
     show,
-    showResult(result) {
-      showValues(result.coefficients, result.methodValues);
-      showMessages(result);
-      maneuverGroup.querySelector(".group-summary").textContent = maneuverSummary(inputs());
+    showResult(newResult) {
+      result = newResult;
+      showResultValues();
     },
-    forgetValues: () => { shownValues = {}; },
+    forgetResult: () => { result = NO_RESULT; },
   };
 };

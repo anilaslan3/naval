@@ -5,48 +5,126 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#17181a">
   <title>NavalSuite</title>
-  <meta name="description" content="Ship resistance and maneuvering, calculated in the browser: Holtrop-Mennen, Savitsky, Van Oortmerssen, Mercier-Savitsky, MMG and Nomoto.">
+  <meta name="description" content="Ship calculations in the browser: hydrostatics, loading conditions, intact stability, resistance, propellers, shaft, maneuvering, rudder and seakeeping, with a PDF or an Excel file of the results.">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/theme.css?v=8f5d068">
-  <link rel="stylesheet" href="css/layout.css?v=8f5d068">
-  <link rel="stylesheet" href="css/parts.css?v=8f5d068">
+  <link rel="stylesheet" href="css/theme.css?v=7669431">
+  <link rel="stylesheet" href="css/layout.css?v=7669431">
+  <link rel="stylesheet" href="css/parts.css?v=7669431">
+  <link rel="stylesheet" href="css/output.css?v=7669431">
 
   <!-- Plain scripts, not modules, so the page also opens by double click without a server. -->
-  <script defer src="core/naval_core.js?v=8f5d068"></script>
+  <script defer src="core/naval_core.js?v=7669431"></script>
   <!-- Used by every page -->
-  <script defer src="js/number_text.js?v=8f5d068"></script>
-  <script defer src="js/html_parts.js?v=8f5d068"></script>
-  <script defer src="js/ship_fields.js?v=8f5d068"></script>
-  <script defer src="js/ship_store.js?v=8f5d068"></script>
-  <script defer src="js/field_rows.js?v=8f5d068"></script>
-  <script defer src="js/common_fields.js?v=8f5d068"></script>
-  <script defer src="js/page_frame.js?v=8f5d068"></script>
-  <script defer src="js/chart_scale.js?v=8f5d068"></script>
-  <script defer src="js/chart.js?v=8f5d068"></script>
-  <script defer src="js/validation_panel.js?v=8f5d068"></script>
+  <script defer src="js/number_text.js?v=7669431"></script>
+  <script defer src="js/html_parts.js?v=7669431"></script>
+  <script defer src="js/ship_fields.js?v=7669431"></script>
+  <script defer src="js/ship_store.js?v=7669431"></script>
+  <script defer src="js/field_rows.js?v=7669431"></script>
+  <script defer src="js/common_fields.js?v=7669431"></script>
+  <script defer src="js/notes_text.js?v=7669431"></script>
+  <script defer src="js/notes_panel.js?v=7669431"></script>
+  <script defer src="js/page_frame.js?v=7669431"></script>
+  <script defer src="js/chart_scale.js?v=7669431"></script>
+  <script defer src="js/chart.js?v=7669431"></script>
+  <script defer src="js/validation_panel.js?v=7669431"></script>
+  <!-- Used by the pages that compare ships -->
+  <script defer src="js/compare_list.js?v=7669431"></script>
+  <script defer src="js/page_inputs.js?v=7669431"></script>
+  <script defer src="js/ship_page.js?v=7669431"></script>
+  <script defer src="js/background_core.js?v=7669431"></script>
+  <script defer src="js/remembered_calculation.js?v=7669431"></script>
   <!-- Common -->
-  <script defer src="js/common_page.js?v=8f5d068"></script>
+  <script defer src="js/common_page.js?v=7669431"></script>
+  <!-- Hydrostatics -->
+  <script defer src="js/input_grid.js?v=7669431"></script>
+  <script defer src="js/hull_offsets.js?v=7669431"></script>
+  <script defer src="js/offsets_text.js?v=7669431"></script>
+  <script defer src="js/offsets_editor.js?v=7669431"></script>
+  <script defer src="js/height_chart.js?v=7669431"></script>
+  <script defer src="js/hydrostatic_quantities.js?v=7669431"></script>
+  <script defer src="js/hydrostatics_inputs.js?v=7669431"></script>
+  <script defer src="js/hydrostatics_graphs.js?v=7669431"></script>
+  <script defer src="js/hydrostatics_results.js?v=7669431"></script>
+  <script defer src="js/hydrostatics_page.js?v=7669431"></script>
+  <!-- Loading conditions -->
+  <script defer src="js/stability_texts.js?v=7669431"></script>
+  <script defer src="js/loading_text.js?v=7669431"></script>
+  <script defer src="js/loading_editor.js?v=7669431"></script>
+  <script defer src="js/loading_inputs.js?v=7669431"></script>
+  <script defer src="js/loading_graphs.js?v=7669431"></script>
+  <script defer src="js/loading_results.js?v=7669431"></script>
+  <script defer src="js/loading_page.js?v=7669431"></script>
+  <!-- Stability -->
+  <script defer src="js/stability_inputs.js?v=7669431"></script>
+  <script defer src="js/stability_graphs.js?v=7669431"></script>
+  <script defer src="js/stability_results.js?v=7669431"></script>
+  <script defer src="js/stability_page.js?v=7669431"></script>
   <!-- Resistance -->
-  <script defer src="js/resistance_curve.js?v=8f5d068"></script>
-  <script defer src="js/resistance_graphs.js?v=8f5d068"></script>
-  <script defer src="js/resistance_inputs.js?v=8f5d068"></script>
-  <script defer src="js/resistance_results.js?v=8f5d068"></script>
-  <script defer src="js/resistance_page.js?v=8f5d068"></script>
+  <script defer src="js/resistance_curve.js?v=7669431"></script>
+  <script defer src="js/resistance_graphs.js?v=7669431"></script>
+  <script defer src="js/resistance_inputs.js?v=7669431"></script>
+  <script defer src="js/resistance_results.js?v=7669431"></script>
+  <script defer src="js/resistance_page.js?v=7669431"></script>
+  <!-- Propulsion -->
+  <script defer src="js/propulsion_calculation.js?v=7669431"></script>
+  <script defer src="js/propulsion_graphs.js?v=7669431"></script>
+  <script defer src="js/propulsion_inputs.js?v=7669431"></script>
+  <script defer src="js/propeller_table.js?v=7669431"></script>
+  <script defer src="js/propulsion_results.js?v=7669431"></script>
+  <script defer src="js/propulsion_page.js?v=7669431"></script>
+  <script defer src="js/propulsion_link.js?v=7669431"></script>
+  <!-- Shaft -->
+  <script defer src="js/shaft_inputs.js?v=7669431"></script>
+  <script defer src="js/shaft_graphs.js?v=7669431"></script>
+  <script defer src="js/shaft_results.js?v=7669431"></script>
+  <script defer src="js/shaft_page.js?v=7669431"></script>
   <!-- Maneuvering -->
-  <script defer src="js/maneuver_calculation.js?v=8f5d068"></script>
-  <script defer src="js/maneuver_key_results.js?v=8f5d068"></script>
-  <script defer src="js/maneuvering_inputs.js?v=8f5d068"></script>
-  <script defer src="js/maneuvering_graphs.js?v=8f5d068"></script>
-  <script defer src="js/path_chart.js?v=8f5d068"></script>
-  <script defer src="js/maneuvering_results.js?v=8f5d068"></script>
-  <script defer src="js/maneuvering_page.js?v=8f5d068"></script>
+  <script defer src="js/maneuver_calculation.js?v=7669431"></script>
+  <script defer src="js/maneuver_key_results.js?v=7669431"></script>
+  <script defer src="js/maneuvering_inputs.js?v=7669431"></script>
+  <script defer src="js/maneuvering_graphs.js?v=7669431"></script>
+  <script defer src="js/path_chart.js?v=7669431"></script>
+  <script defer src="js/maneuvering_results.js?v=7669431"></script>
+  <script defer src="js/maneuvering_page.js?v=7669431"></script>
+  <!-- Rudder -->
+  <script defer src="js/rudder_inputs.js?v=7669431"></script>
+  <script defer src="js/rudder_graphs.js?v=7669431"></script>
+  <script defer src="js/rudder_results.js?v=7669431"></script>
+  <script defer src="js/rudder_page.js?v=7669431"></script>
+  <!-- Seakeeping -->
+  <script defer src="js/seakeeping_inputs.js?v=7669431"></script>
+  <script defer src="js/seakeeping_graphs.js?v=7669431"></script>
+  <script defer src="js/seakeeping_tables.js?v=7669431"></script>
+  <script defer src="js/seakeeping_results.js?v=7669431"></script>
+  <script defer src="js/seakeeping_page.js?v=7669431"></script>
+  <!-- Output: the content of a file, read from the pages -->
+  <script defer src="js/output_value_text.js?v=7669431"></script>
+  <script defer src="js/output_content.js?v=7669431"></script>
+  <script defer src="js/page_reader.js?v=7669431"></script>
+  <script defer src="js/print_chart.js?v=7669431"></script>
+  <script defer src="js/calculation_reader.js?v=7669431"></script>
+  <script defer src="js/output_collector.js?v=7669431"></script>
+  <!-- Output: the files -->
+  <script defer src="js/zip_file.js?v=7669431"></script>
+  <script defer src="js/excel_file.js?v=7669431"></script>
+  <script defer src="js/output_sheets.js?v=7669431"></script>
+  <script defer src="fonts/print_font_data.js?v=7669431"></script>
+  <script defer src="js/print_font.js?v=7669431"></script>
+  <script defer src="js/page_flow.js?v=7669431"></script>
+  <script defer src="js/print_document.js?v=7669431"></script>
+  <script defer src="js/pdf_file.js?v=7669431"></script>
+  <!-- Output: the page -->
+  <script defer src="js/print_preview.js?v=7669431"></script>
+  <script defer src="js/sheet_preview.js?v=7669431"></script>
+  <script defer src="js/output_options.js?v=7669431"></script>
+  <script defer src="js/output_page.js?v=7669431"></script>
 
-  <script defer src="js/app.js?v=8f5d068"></script>
+  <script defer src="js/app.js?v=7669431"></script>
 </head>
 <body data-view="graph">
   <header class="top-bar">
     <h1 class="program-name">NavalSuite</h1>
-    <!-- The links are for wide screens, the list for phones. app.js fills both. -->
+    <!-- The links are for wide screens, the list for the others. app.js fills both. -->
     <nav id="page-links" class="page-links" aria-label="Pages"></nav>
     <label class="page-choice">
       <span class="visually-hidden">Page</span>

@@ -34,7 +34,13 @@ NavalWeb.createPathChart = (container, onPointChosen) => {
     const width = container.clientWidth - 16;
     const height = container.clientHeight - 4;
     if (width < 100 || height < 100) return;  // hidden just now
+    const chart = drawing(width, height);
+    chart.addEventListener("click", chooseFromPointer);
+    chart.addEventListener("keydown", chooseFromKey);
+    container.append(chart);
+  }
 
+  function drawing(width, height) {
     const plot = {
       left: MARGIN.left, right: width - MARGIN.right, top: MARGIN.top, bottom: height - MARGIN.bottom,
     };
@@ -66,9 +72,7 @@ NavalWeb.createPathChart = (container, onPointChosen) => {
         }));
       }
     }
-    chart.addEventListener("click", chooseFromPointer);
-    chart.addEventListener("keydown", chooseFromKey);
-    container.append(chart);
+    return chart;
   }
 
   function drawAxes(chart, plot, middleAcross, middleAhead, metresPerPixel) {
@@ -117,6 +121,13 @@ NavalWeb.createPathChart = (container, onPointChosen) => {
     show(newContent) {
       content = newContent;
       draw();
+    },
+    // For a file: { svg, height, emptyText } of this width. svg is null without a path.
+    drawingFor(width) {
+      const height = NavalWeb.chartScale.heightInFile(width, true);
+      const svgOfFile = content.lines.length > 0 ? drawing(width, height) : null;
+      draw();  // the places on the screen again
+      return { svg: svgOfFile, height, emptyText: content.emptyText };
     },
   };
 };
